@@ -1,0 +1,36 @@
+{
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "erickkkyt",
+  "homepage": "https://beatapi.io/happywan-api",
+  "name": "n8n-nodes-happywan",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/BeatApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/HappyWan/HappyWan.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=1.100.0 <4"
+  },
+  "description": "Generate, edit and extend HappyWan videos in n8n",
+  "repository": "https://github.com/erickkkyt/n8n-nodes-happywan",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^18.19.0",
+    "n8n-workflow": "1.120.37"
+  }
+}

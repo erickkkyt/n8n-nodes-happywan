@@ -1,0 +1,102 @@
+{
+  "name": "Storyboard JSON to 45-second HappyWan videos",
+  "nodes": [
+    {
+      "id": "ad6c9b11-2ba1-4462-a234-000000000001",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ad6c9b11-2ba1-4462-a234-000000000002",
+      "name": "Storyboard rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        220
+      ],
+      "parameters": {
+        "jsCode": "// Replace this sample with your own storyboard rows, or connect a spreadsheet reader here.\nconst rows = [{ prompt: \"Use Image 1 for the opening composition. Pull back slowly, then follow the subject down the street in warm afternoon light.\", reference_images: [\"https://cdn.beatapi.io/prompt-gallery/happywan/470793b989ffd01aeeaef717cf5f5186aa456a5223ad2f1dbdb493b603bb113e.webp\"] }];\nreturn rows.map(json => ({json}));"
+      }
+    },
+    {
+      "id": "ad6c9b11-2ba1-4462-a234-000000000003",
+      "name": "Submit each storyboard",
+      "type": "n8n-nodes-happywan.happyWan",
+      "typeVersion": 1,
+      "position": [
+        520,
+        220
+      ],
+      "parameters": {
+        "operation": "reference",
+        "prompt": "={{ $json.prompt }}",
+        "resolution": "480p",
+        "duration": 45,
+        "videoOptions": "={{ JSON.stringify({ reference_images: $json.reference_images }) }}",
+        "wait": false
+      }
+    },
+    {
+      "id": "ad6c9b11-2ba1-4462-a234-000000000004",
+      "name": "Wait for each video",
+      "type": "n8n-nodes-happywan.happyWan",
+      "typeVersion": 1,
+      "position": [
+        780,
+        220
+      ],
+      "parameters": {
+        "operation": "getTask",
+        "taskId": "={{ $json.id }}",
+        "wait": true
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Storyboard rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Storyboard rows": {
+      "main": [
+        [
+          {
+            "node": "Submit each storyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit each storyboard": {
+      "main": [
+        [
+          {
+            "node": "Wait for each video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
