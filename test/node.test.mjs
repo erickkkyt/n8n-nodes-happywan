@@ -30,3 +30,17 @@ test("workflow exports reference registered operations and connected nodes",()=>
     for (const n of flow.nodes.filter(n=>n.type.startsWith("n8n-nodes-happywan."))) assert.equal(n.type,"n8n-nodes-happywan.happyWan");
   }
 });
+
+test("the n8n Cloud template uses built-in nodes and binds Bearer Auth at import time", () => {
+  const flow = JSON.parse(readFileSync("workflows/happywan-45s-native-http-workflow.json", "utf8"));
+  assert.ok(flow.nodes.every(node => node.type.startsWith("n8n-nodes-base.")));
+  const requests = flow.nodes.filter(node => node.type === "n8n-nodes-base.httpRequest");
+  assert.deepEqual(requests.map(node => node.parameters.method).sort(), ["GET", "POST"]);
+  for (const request of requests) {
+    assert.equal(request.parameters.genericAuthType, "httpBearerAuth");
+    assert.equal(request.credentials, undefined);
+  }
+  const submit = requests.find(node => node.parameters.method === "POST");
+  assert.equal(submit.parameters.url, "https://api.beatapi.io/v1/videos/tasks");
+  assert.ok(submit.parameters.headerParameters.parameters.some(header => header.name === "Idempotency-Key"));
+});

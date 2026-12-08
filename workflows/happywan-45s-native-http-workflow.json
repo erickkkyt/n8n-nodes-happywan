@@ -1,0 +1,401 @@
+{
+  "name": "HappyWan 45-second video with native HTTP requests",
+  "nodes": [
+    {
+      "id": "daebc061-bac4-491a-9103-000000000001",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000002",
+      "name": "Video settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        230,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "daebc061-bac4-491a-9103-000000000050",
+              "name": "prompt",
+              "value": "A single continuous shot follows a paper boat down a sunlit canal. Begin at water level and rise slowly to reveal the city.",
+              "type": "string"
+            },
+            {
+              "id": "daebc061-bac4-491a-9103-000000000051",
+              "name": "poll_deadline_ms",
+              "value": "={{ Date.now() + 1800 * 1000 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000003",
+      "name": "Submit video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.beatapi.io/v1/videos/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'happywan-' + $workflow.id + '-' + $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'happywan', prompt: $json.prompt, resolution: '480p', duration: 45, aspect_ratio: '16:9', generate_audio: true } }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000004",
+      "name": "Wait before polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        690,
+        100
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ (() => {\n  const retry = $json.headers?.['retry-after'];\n  const advised = $json.body?.data?.poll_after_seconds ?? $json.data?.poll_after_seconds ?? 8;\n  const seconds = retry == null ? Number(advised) : (/^\\d+$/.test(retry) ? Number(retry) : (Date.parse(retry) - Date.now()) / 1000);\n  const delay = Math.max(0, Number.isFinite(seconds) ? seconds : 8) + Math.random() * 0.25;\n  const remaining = ($('Video settings').first().json.poll_deadline_ms - Date.now()) / 1000;\n  return Math.max(0.01, Math.min(delay, remaining));\n})() }}",
+        "unit": "seconds"
+      },
+      "webhookId": "daebc061-bac4-491a-9103-000000000037"
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000005",
+      "name": "Time remaining?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        910,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "daebc061-bac4-491a-9103-00000000003d",
+              "leftValue": "={{ Date.now() < $('Video settings').first().json.poll_deadline_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000006",
+      "name": "Get task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1130,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.beatapi.io/v1/tasks/{{ encodeURIComponent($('Submit video').first().json.data.id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000007",
+      "name": "Video ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1350,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "daebc061-bac4-491a-9103-00000000003e",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.data?.status === 'succeeded' && !!$json.body?.data?.output?.media?.[0]?.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000008",
+      "name": "Video result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1580,
+        -140
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "daebc061-bac4-491a-9103-000000000050",
+              "name": "task_id",
+              "value": "={{ $json.body.data.id }}",
+              "type": "string"
+            },
+            {
+              "id": "daebc061-bac4-491a-9103-000000000051",
+              "name": "video_url",
+              "value": "={{ $json.body.data.output.media[0].url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-000000000009",
+      "name": "Poll again?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1580,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "daebc061-bac4-491a-9103-00000000003f",
+              "leftValue": "={{ [429, 500, 502, 503, 504].includes($json.statusCode) || ($json.statusCode === 200 && typeof $json.body?.data?.status === 'string' && !['succeeded', 'failed'].includes($json.body.data.status)) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-00000000000a",
+      "name": "Report API error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        220
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'HappyWan task ' + $('Submit video').first().json.data.id + ': ' + ($json.body?.data?.error_code || $json.body?.error?.code || ('unexpected task response (HTTP ' + $json.statusCode + ')')) }}"
+      }
+    },
+    {
+      "id": "daebc061-bac4-491a-9103-00000000000b",
+      "name": "Report poll timeout",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1130,
+        260
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Polling timed out. Resume GET /v1/tasks/' + $('Submit video').first().json.data.id + ' to check the existing task.' }}"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Video settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video settings": {
+      "main": [
+        [
+          {
+            "node": "Submit video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit video": {
+      "main": [
+        [
+          {
+            "node": "Wait before polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before polling": {
+      "main": [
+        [
+          {
+            "node": "Time remaining?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Time remaining?": {
+      "main": [
+        [
+          {
+            "node": "Get task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report poll timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get task": {
+      "main": [
+        [
+          {
+            "node": "Video ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video ready?": {
+      "main": [
+        [
+          {
+            "node": "Video result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Poll again?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll again?": {
+      "main": [
+        [
+          {
+            "node": "Wait before polling",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report API error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "versionId": "daebc061-bac4-491a-9103-00000000005a"
+}
